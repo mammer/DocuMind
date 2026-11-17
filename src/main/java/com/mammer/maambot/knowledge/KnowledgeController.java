@@ -5,6 +5,7 @@ import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentResponse;
 import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentSummary;
 import com.mammer.maambot.knowledge.KnowledgeDtos.KnowledgeBaseRequest;
 import com.mammer.maambot.knowledge.KnowledgeDtos.KnowledgeBaseResponse;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -42,14 +43,14 @@ public class KnowledgeController {
     }
 
     @PostMapping
-    public ResponseEntity<KnowledgeBaseResponse> create(@RequestBody KnowledgeBaseRequest request) {
+    public ResponseEntity<KnowledgeBaseResponse> create(@Valid @RequestBody KnowledgeBaseRequest request) {
         var created = service.createKnowledgeBase(request);
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")
-    public KnowledgeBaseResponse update(@PathVariable Long id, @RequestBody KnowledgeBaseRequest request) {
+    public KnowledgeBaseResponse update(@PathVariable Long id, @Valid @RequestBody KnowledgeBaseRequest request) {
         return service.updateKnowledgeBase(id, request);
     }
 
@@ -71,7 +72,7 @@ public class KnowledgeController {
 
     @PostMapping("/{id}/documents")
     @ResponseStatus(HttpStatus.CREATED)
-    public DocumentResponse addDocument(@PathVariable Long id, @RequestBody DocumentRequest request) {
+    public DocumentResponse addDocument(@PathVariable Long id, @Valid @RequestBody DocumentRequest request) {
         return service.addDocument(id, request);
     }
 

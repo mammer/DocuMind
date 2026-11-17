@@ -1,5 +1,8 @@
 package com.mammer.maambot.knowledge;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 import java.time.Instant;
 
 /** Request and response shapes for the knowledge API. Entities never leave the service layer. */
@@ -8,7 +11,9 @@ public final class KnowledgeDtos {
     private KnowledgeDtos() {
     }
 
-    public record KnowledgeBaseRequest(String name, String description) {
+    public record KnowledgeBaseRequest(
+            @NotBlank @Size(max = 120) String name,
+            @Size(max = 500) String description) {
     }
 
     public record KnowledgeBaseResponse(Long id, String name, String description, Instant createdAt) {
@@ -17,7 +22,9 @@ public final class KnowledgeDtos {
         }
     }
 
-    public record DocumentRequest(String title, String content) {
+    public record DocumentRequest(
+            @NotBlank @Size(max = 200) String title,
+            @NotBlank @Size(max = 200_000) String content) {
     }
 
     public record DocumentSummary(Long id, String title, int length, Instant createdAt) {
