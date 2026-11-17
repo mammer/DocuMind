@@ -1,6 +1,10 @@
 spring:
   application:
     name: maambot
+  docker:
+    compose:
+      skip:
+        in-tests: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/maambot}
     username: ${DB_USERNAME:maambot}
@@ -22,3 +26,13 @@ maambot:
     # Base64 HMAC key, 32+ bytes: openssl rand -base64 32. Empty means a random key per start (dev only).
     secret: ${MAAMBOT_JWT_SECRET:}
     ttl: 1h
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
