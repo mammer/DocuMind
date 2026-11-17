@@ -23,58 +23,63 @@ public class KnowledgeService {
         this.documents = documents;
     }
 
-    public Page<KnowledgeBaseResponse> listKnowledgeBases(Pageable pageable) {
-        return knowledgeBases.findAll(pageable).map(KnowledgeBaseResponse::from);
+    public Page<KnowledgeBaseResponse> listKnowledgeBases(Long ownerId, Pageable pageable) {
+        return knowledgeBases.findByOwnerId(ownerId, pageable).map(KnowledgeBaseResponse::from);
     }
 
-    public KnowledgeBaseResponse getKnowledgeBase(Long id) {
-        return KnowledgeBaseResponse.from(findKnowledgeBase(id));
+    public KnowledgeBaseResponse getKnowledgeBase(Long ownerId, Long id) {
+        return KnowledgeBaseResponse.from(findKnowledgeBase(ownerId, id));
     }
 
     @Transactional
-    public KnowledgeBaseResponse createKnowledgeBase(KnowledgeBaseRequest request) {
-        var saved = knowledgeBases.save(new KnowledgeBase(request.name(), request.description()));
+    public KnowledgeBaseResponse createKnowledgeBase(Long ownerId, KnowledgeBaseRequest request) {
+        var saved = knowledgeBases.save(new KnowledgeBase(ownerId, request.name(), request.description()));
         return KnowledgeBaseResponse.from(saved);
     }
 
     @Transactional
-    public KnowledgeBaseResponse updateKnowledgeBase(Long id, KnowledgeBaseRequest request) {
-        var kb = findKnowledgeBase(id);
+    public KnowledgeBaseResponse updateKnowledgeBase(Long ownerId, Long id, KnowledgeBaseRequest request) {
+        var kb = findKnowledgeBase(ownerId, id);
         kb.rename(request.name(), request.description());
         return KnowledgeBaseResponse.from(kb);
     }
 
     @Transactional
-    public void deleteKnowledgeBase(Long id) {
-        knowledgeBases.delete(findKnowledgeBase(id));
+    public void deleteKnowledgeBase(Long ownerId, Long id) {
+        knowledgeBases.delete(findKnowledgeBase(ownerId, id));
     }
 
-    public Page<DocumentSummary> listDocuments(Long knowledgeBaseId, Pageable pageable) {
-        findKnowledgeBase(knowledgeBaseId);
+    public Page<DocumentSummary> listDocuments(Long ownerId, Long knowledgeBaseId, Pageable pageable) {
+        findKnowledgeBase(ownerId, knowledgeBaseId);
         return documents.findByKnowledgeBaseId(knowledgeBaseId, pageable).map(DocumentSummary::from);
     }
 
-    public DocumentResponse getDocument(Long knowledgeBaseId, Long documentId) {
-        return DocumentResponse.from(findDocument(knowledgeBaseId, documentId));
+    public DocumentResponse getDocument(Long ownerId, Long knowledgeBaseId, Long documentId) {
+        return DocumentResponse.from(findDocument(ownerId, knowledgeBaseId, documentId));
     }
 
     @Transactional
-    public DocumentResponse addDocument(Long knowledgeBaseId, DocumentRequest request) {
-        var kb = findKnowledgeBase(knowledgeBaseId);
+    public DocumentResponse addDocument(Long ownerId, Long knowledgeBaseId, DocumentRequest request) {
+        var kb = findKnowledgeBase(ownerId, knowledgeBaseId);
         var saved = documents.save(new Document(kb, request.title(), request.content()));
         return DocumentResponse.from(saved);
     }
 
     @Transactional
-    public void deleteDocument(Long knowledgeBaseId, Long documentId) {
-        documents.delete(findDocument(knowledgeBaseId, documentId));
+    public void deleteDocument(Long ownerId, Long knowledgeBaseId, Long documentId) {
+        documents.delete(findDocument(ownerId, knowledgeBaseId, documentId));
     }
 
-    private KnowledgeBase findKnowledgeBase(Long id) {
-        return knowledgeBases.findById(id).orElseThrow(() -> new NotFoundException("Knowledge base", id));
+    /**
+     * Another user's knowledge base is reported as "not found", not "forbidden",
+     * so ids cannot be probed to learn what exists.
+     */
+    KnowledgeBase findKnowledgeBase(Long ownerId, Long id) {
+        return knowledgeBases.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Knowledge base", id));
     }
 
-    private Document findDocument(Long knowledgeBaseId, Long documentId) {
+    private Document findDocument(Long ownerId, Long knowledgeBaseId, Long documentId) {
+        findKnowledgeBase(ownerId, knowledgeBaseId);
         return documents.findByIdAndKnowledgeBaseId(documentId, knowledgeBaseId)
                 .orElseThrow(() -> new NotFoundException("Document", documentId));
     }

@@ -1,6 +1,7 @@
 package com.mammer.maambot.knowledge;
 
 import com.mammer.maambot.TestcontainersConfiguration;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,6 +10,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.mammer.maambot.ApiTestSupport.as;
+import static com.mammer.maambot.ApiTestSupport.registerUser;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,38 +28,45 @@ class KnowledgeApiTest {
     @Autowired
     MockMvc mvc;
 
+    String token;
+
+    @BeforeEach
+    void signIn() throws Exception {
+        token = registerUser(mvc);
+    }
+
     @Test
     void createsAKnowledgeBaseAndAddsADocument() throws Exception {
-        var location = mvc.perform(post("/api/knowledge-bases")
+        var location = mvc.perform(as(token, post("/api/knowledge-bases")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "Spring notes", "description": "Things I keep forgetting"}
-                                """))
+                                """)))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/knowledge-bases/")))
                 .andExpect(jsonPath("$.name").value("Spring notes"))
                 .andReturn().getResponse().getHeader("Location");
 
-        mvc.perform(post(location + "/documents")
+        mvc.perform(as(token, post(location + "/documents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title": "Transactions", "content": "readOnly = true lets Hibernate skip dirty checking."}
-                                """))
+                                """)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Transactions"));
 
-        mvc.perform(get(location + "/documents"))
+        mvc.perform(as(token, get(location + "/documents")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].title").value("Transactions"));
     }
 
     @Test
     void rejectsInvalidInputWithFieldErrors() throws Exception {
-        mvc.perform(post("/api/knowledge-bases")
+        mvc.perform(as(token, post("/api/knowledge-bases")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name": "  "}
-                                """))
+                                """)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Validation failed"))
                 .andExpect(jsonPath("$.errors.name").exists());
@@ -64,7 +74,7 @@ class KnowledgeApiTest {
 
     @Test
     void returnsProblemDetailForUnknownIds() throws Exception {
-        mvc.perform(get("/api/knowledge-bases/999999"))
+        mvc.perform(as(token, get("/api/knowledge-bases/999999")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Knowledge base 999999 not found"));
     }
@@ -73,17 +83,34 @@ class KnowledgeApiTest {
     void doesNotServeADocumentThroughAnotherKnowledgeBase() throws Exception {
         var first = createKnowledgeBase("first");
         var second = createKnowledgeBase("second");
-        var documentUrl = mvc.perform(post(first + "/documents")
+        var documentUrl = mvc.perform(as(token, post(first + "/documents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title": "private", "content": "only in the first one"}
-                                """))
+                                """)))
                 .andReturn().getResponse().getContentAsString();
         var documentId = documentUrl.replaceAll(".*\"id\":(\\d+).*", "$1");
 
-        mvc.perform(get(second + "/documents/" + documentId)).andExpect(status().isNotFound());
-        mvc.perform(delete(second + "/documents/" + documentId)).andExpect(status().isNotFound());
-        mvc.perform(get(first + "/documents/" + documentId)).andExpect(status().isOk());
+        mvc.perform(as(token, get(second + "/documents/" + documentId))).andExpect(status().isNotFound());
+        mvc.perform(as(token, delete(second + "/documents/" + documentId))).andExpect(status().isNotFound());
+        mvc.perform(as(token, get(first + "/documents/" + documentId))).andExpect(status().isOk());
+    }
+
+    @Test
+    void requiresAToken() throws Exception {
+        mvc.perform(get("/api/knowledge-bases")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void hidesOtherUsersKnowledgeBases() throws Exception {
+        var mine = createKnowledgeBase("mine");
+        var someoneElse = registerUser(mvc);
+
+        mvc.perform(as(someoneElse, get(mine))).andExpect(status().isNotFound());
+        mvc.perform(as(someoneElse, get(mine + "/documents"))).andExpect(status().isNotFound());
+        mvc.perform(as(someoneElse, get("/api/knowledge-bases")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
     }
 
     @Test
@@ -94,9 +121,9 @@ class KnowledgeApiTest {
     }
 
     private String createKnowledgeBase(String name) throws Exception {
-        return mvc.perform(post("/api/knowledge-bases")
+        return mvc.perform(as(token, post("/api/knowledge-bases")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"" + name + "\"}"))
+                        .content("{\"name\": \"" + name + "\"}")))
                 .andReturn().getResponse().getHeader("Location");
     }
 }

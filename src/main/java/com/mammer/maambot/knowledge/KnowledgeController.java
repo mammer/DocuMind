@@ -1,5 +1,6 @@
 package com.mammer.maambot.knowledge;
 
+import com.mammer.maambot.auth.CurrentUser;
 import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentRequest;
 import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentResponse;
 import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentSummary;
@@ -33,52 +34,52 @@ public class KnowledgeController {
     }
 
     @GetMapping
-    public Page<KnowledgeBaseResponse> list(@PageableDefault(size = 20) Pageable pageable) {
-        return service.listKnowledgeBases(pageable);
+    public Page<KnowledgeBaseResponse> list(@CurrentUser Long userId, @PageableDefault(size = 20) Pageable pageable) {
+        return service.listKnowledgeBases(userId, pageable);
     }
 
     @GetMapping("/{id}")
-    public KnowledgeBaseResponse get(@PathVariable Long id) {
-        return service.getKnowledgeBase(id);
+    public KnowledgeBaseResponse get(@CurrentUser Long userId, @PathVariable Long id) {
+        return service.getKnowledgeBase(userId, id);
     }
 
     @PostMapping
-    public ResponseEntity<KnowledgeBaseResponse> create(@Valid @RequestBody KnowledgeBaseRequest request) {
-        var created = service.createKnowledgeBase(request);
+    public ResponseEntity<KnowledgeBaseResponse> create(@CurrentUser Long userId, @Valid @RequestBody KnowledgeBaseRequest request) {
+        var created = service.createKnowledgeBase(userId, request);
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
     }
 
     @PutMapping("/{id}")
-    public KnowledgeBaseResponse update(@PathVariable Long id, @Valid @RequestBody KnowledgeBaseRequest request) {
-        return service.updateKnowledgeBase(id, request);
+    public KnowledgeBaseResponse update(@CurrentUser Long userId, @PathVariable Long id, @Valid @RequestBody KnowledgeBaseRequest request) {
+        return service.updateKnowledgeBase(userId, id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        service.deleteKnowledgeBase(id);
+    public void delete(@CurrentUser Long userId, @PathVariable Long id) {
+        service.deleteKnowledgeBase(userId, id);
     }
 
     @GetMapping("/{id}/documents")
-    public Page<DocumentSummary> listDocuments(@PathVariable Long id, @PageableDefault(size = 20) Pageable pageable) {
-        return service.listDocuments(id, pageable);
+    public Page<DocumentSummary> listDocuments(@CurrentUser Long userId, @PathVariable Long id, @PageableDefault(size = 20) Pageable pageable) {
+        return service.listDocuments(userId, id, pageable);
     }
 
     @GetMapping("/{id}/documents/{documentId}")
-    public DocumentResponse getDocument(@PathVariable Long id, @PathVariable Long documentId) {
-        return service.getDocument(id, documentId);
+    public DocumentResponse getDocument(@CurrentUser Long userId, @PathVariable Long id, @PathVariable Long documentId) {
+        return service.getDocument(userId, id, documentId);
     }
 
     @PostMapping("/{id}/documents")
     @ResponseStatus(HttpStatus.CREATED)
-    public DocumentResponse addDocument(@PathVariable Long id, @Valid @RequestBody DocumentRequest request) {
-        return service.addDocument(id, request);
+    public DocumentResponse addDocument(@CurrentUser Long userId, @PathVariable Long id, @Valid @RequestBody DocumentRequest request) {
+        return service.addDocument(userId, id, request);
     }
 
     @DeleteMapping("/{id}/documents/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteDocument(@PathVariable Long id, @PathVariable Long documentId) {
-        service.deleteDocument(id, documentId);
+    public void deleteDocument(@CurrentUser Long userId, @PathVariable Long id, @PathVariable Long documentId) {
+        service.deleteDocument(userId, id, documentId);
     }
 }

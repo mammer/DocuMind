@@ -16,3 +16,9 @@ spring:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+maambot:
+  jwt:
+    # Base64 HMAC key, 32+ bytes: openssl rand -base64 32. Empty means a random key per start (dev only).
+    secret: ${MAAMBOT_JWT_SECRET:}
+    ttl: 1h

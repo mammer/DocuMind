@@ -17,6 +17,9 @@ public class KnowledgeBase {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private Long ownerId;
+
     @Column(nullable = false, length = 120)
     private String name;
 
@@ -29,7 +32,8 @@ public class KnowledgeBase {
     protected KnowledgeBase() {
     }
 
-    public KnowledgeBase(String name, String description) {
+    public KnowledgeBase(Long ownerId, String name, String description) {
+        this.ownerId = ownerId;
         this.name = name;
         this.description = description;
     }
@@ -41,6 +45,10 @@ public class KnowledgeBase {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getOwnerId() {
+        return ownerId;
     }
 
     public String getName() {
