@@ -1,0 +1,131 @@
+# MaamBot
+
+A Spring Boot backend that answers questions about your own documents. You create a knowledge base,
+add documents, open a conversation and ask questions; the answer comes from a local LLM, grounded in the
+passages it retrieved from your documents, and tells you which documents it used.
+
+I built it in six stages, each one a tagged commit with a short write-up. You can read the project
+the way it grew, from a plain CRUD API to retrieval-augmented generation, and check out any stage to see
+the code at that point.
+
+## Stages
+
+| Tag | What it adds | Notes |
+|---|---|---|
+| `stage-1` | REST API for knowledge bases and documents, JPA, PostgreSQL, Flyway | [01](docs/stages/01-rest-and-persistence.md) |
+| `stage-2` | Bean Validation, RFC 9457 problem details, OpenAPI, MockMvc + Testcontainers tests | [02](docs/stages/02-validation-errors-and-tests.md) |
+| `stage-3` | Register/login, JWT with Spring Security's resource server, per-user ownership | [03](docs/stages/03-security.md) |
+| `stage-4` | Layered Docker image, compose stack, health probes, GitHub Actions | [04](docs/stages/04-delivery.md) |
+| `stage-5` | Conversations with an LLM through Spring AI and Ollama | [05](docs/stages/05-llm-chat.md) |
+| `stage-6` | Chunking, embeddings in pgvector, filtered retrieval, cited answers | [06](docs/stages/06-rag.md) |
+
+```bash
+git checkout stage-3   # the code exactly as it was after stage 3
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client[HTTP client] -->|JWT| api[Spring MVC controllers]
+    api --> knowledge[KnowledgeService]
+    api --> chat[ChatService]
+    knowledge --> pg[(PostgreSQL)]
+    knowledge -. DocumentAdded / Removed<br/>after commit .-> indexer[DocumentIndexer]
+    indexer -->|chunks + embeddings| vec[(pgvector<br/>vector_store)]
+    indexer --> ollamaE[Ollama<br/>nomic-embed-text]
+    chat --> retriever[Retriever]
+    retriever -->|filter: knowledgeBaseId| vec
+    chat -->|system prompt + history + passages| ollamaC[Ollama<br/>llama3.2]
+    chat --> pg
+```
+
+The code is organised by feature (`knowledge`, `auth`, `chat`, `rag`, `common`) rather than by layer.
+The schema is owned by Flyway, the vector table included. Hibernate only validates it.
+
+## Stack
+
+Java 21, Spring Boot 4.0, Spring Data JPA, Spring Security (OAuth2 resource server, JWT), Flyway,
+PostgreSQL 17 with pgvector, Spring AI 2.0 with Ollama, springdoc OpenAPI, JUnit 5, Testcontainers,
+Docker, GitHub Actions.
+
+## Running it
+
+You need Java 21 and Docker. For the AI parts, install [Ollama](https://ollama.com) and pull the two models:
+
+```bash
+ollama pull llama3.2
+ollama pull nomic-embed-text
+```
+
+Then start the API. Spring Boot starts Postgres from `compose.yaml` by itself:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Or run everything in containers:
+
+```bash
+docker compose --profile app up --build
+```
+
+The API is on http://localhost:8080 and Swagger UI is at http://localhost:8080/swagger-ui.html.
+Configuration comes from environment variables, listed in [`.env.example`](.env.example). Set
+`MAAMBOT_JWT_SECRET` (`openssl rand -base64 32`) for anything beyond a local run.
+
+### A quick session
+
+```bash
+TOKEN=$(curl -s localhost:8080/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"a long enough password"}' | jq -r .accessToken)
+
+curl -s localhost:8080/api/knowledge-bases -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"name":"Spring notes"}'
+
+curl -s localhost:8080/api/knowledge-bases/1/documents -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Transactions","content":"Use readOnly = true on query methods so Hibernate skips dirty checking..."}'
+
+curl -s localhost:8080/api/conversations -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"title":"Questions","knowledgeBaseId":1}'
+
+curl -s localhost:8080/api/conversations/1/messages -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"content":"Why mark query methods read-only?"}'
+```
+
+The last call returns the answer plus a `sources` list with the documents that were used.
+
+## Tests
+
+```bash
+./mvnw verify
+```
+
+20 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
+The LLM and the embedding model are replaced by deterministic fakes (`FakeChatModel`, `FakeEmbeddingModel`).
+The tests can then check the exact prompt sent to the model and which chunks were retrieved, without
+depending on a model's mood. Answer quality is not evaluated yet.
+
+## What I learned
+
+- Spring Boot 4 split auto-configuration into many small modules. Flyway, for example, needs
+  `spring-boot-starter-flyway` now, and test slices like MockMvc have their own test starters.
+  Most of my upgrade errors came from that, not from my code.
+- An LLM call should not sit inside a database transaction. `ChatService` reads and writes in short transactions
+  and calls the model between them. Indexing listens *after commit* for the same reason.
+- In a shared vector table, the metadata filter is the security boundary. I treat it like a `WHERE owner_id = ?`
+  and test it the same way.
+- Owning the vector schema in Flyway instead of letting the library create it at startup keeps the
+  database reproducible, and it makes the embedding dimension an explicit, versioned decision.
+- Fakes beat mocks for AI code. A fake model that records its prompt gave me more useful assertions than
+  stubbing `ChatClient` calls.
+
+## What is next
+
+Streaming answers over SSE, keeping citations in the stored history, and a small evaluation set to measure
+retrieval quality before touching chunk sizes or the model.
+
+## License
+
+[MIT](LICENSE)
