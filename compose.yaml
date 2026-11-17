@@ -25,5 +25,9 @@ services:
       DB_USERNAME: maambot
       DB_PASSWORD: maambot
       MAAMBOT_JWT_SECRET: ${MAAMBOT_JWT_SECRET:-}
+      # Ollama runs on the host (ollama serve); the container reaches it through host.docker.internal.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"

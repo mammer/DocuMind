@@ -6,10 +6,16 @@ import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentResponse;
 import com.mammer.maambot.knowledge.KnowledgeDtos.DocumentSummary;
 import com.mammer.maambot.knowledge.KnowledgeDtos.KnowledgeBaseRequest;
 import com.mammer.maambot.knowledge.KnowledgeDtos.KnowledgeBaseResponse;
+import com.mammer.maambot.knowledge.KnowledgeEvents.DocumentAdded;
+import com.mammer.maambot.knowledge.KnowledgeEvents.DocumentRemoved;
+import com.mammer.maambot.knowledge.KnowledgeEvents.KnowledgeBaseRemoved;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
@@ -17,10 +23,13 @@ public class KnowledgeService {
 
     private final KnowledgeBaseRepository knowledgeBases;
     private final DocumentRepository documents;
+    private final ApplicationEventPublisher events;
 
-    public KnowledgeService(KnowledgeBaseRepository knowledgeBases, DocumentRepository documents) {
+    public KnowledgeService(KnowledgeBaseRepository knowledgeBases, DocumentRepository documents,
+                            ApplicationEventPublisher events) {
         this.knowledgeBases = knowledgeBases;
         this.documents = documents;
+        this.events = events;
     }
 
     public Page<KnowledgeBaseResponse> listKnowledgeBases(Long ownerId, Pageable pageable) {
@@ -47,6 +56,7 @@ public class KnowledgeService {
     @Transactional
     public void deleteKnowledgeBase(Long ownerId, Long id) {
         knowledgeBases.delete(findKnowledgeBase(ownerId, id));
+        events.publishEvent(new KnowledgeBaseRemoved(id));
     }
 
     public Page<DocumentSummary> listDocuments(Long ownerId, Long knowledgeBaseId, Pageable pageable) {
@@ -62,19 +72,27 @@ public class KnowledgeService {
     public DocumentResponse addDocument(Long ownerId, Long knowledgeBaseId, DocumentRequest request) {
         var kb = findKnowledgeBase(ownerId, knowledgeBaseId);
         var saved = documents.save(new Document(kb, request.title(), request.content()));
+        events.publishEvent(new DocumentAdded(kb.getId(), saved.getId(), saved.getTitle(), saved.getContent()));
         return DocumentResponse.from(saved);
     }
 
     @Transactional
     public void deleteDocument(Long ownerId, Long knowledgeBaseId, Long documentId) {
         documents.delete(findDocument(ownerId, knowledgeBaseId, documentId));
+        events.publishEvent(new DocumentRemoved(knowledgeBaseId, documentId));
+    }
+
+    /** Every document of one of the caller's knowledge bases, for re-indexing. */
+    public List<Document> allDocuments(Long ownerId, Long knowledgeBaseId) {
+        findKnowledgeBase(ownerId, knowledgeBaseId);
+        return documents.findByKnowledgeBaseId(knowledgeBaseId, Pageable.unpaged()).getContent();
     }
 
     /**
      * Another user's knowledge base is reported as "not found", not "forbidden",
      * so ids cannot be probed to learn what exists.
      */
-    KnowledgeBase findKnowledgeBase(Long ownerId, Long id) {
+    private KnowledgeBase findKnowledgeBase(Long ownerId, Long id) {
         return knowledgeBases.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Knowledge base", id));
     }
 

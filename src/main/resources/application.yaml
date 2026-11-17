@@ -18,6 +18,14 @@ spring:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
         model: ${MAAMBOT_CHAT_MODEL:llama3.2}
+      embedding:
+        model: ${MAAMBOT_EMBEDDING_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        initialize-schema: false   # V4 migration owns the table
+        dimensions: 768
+        distance-type: cosine_distance
+        index-type: hnsw
   mvc:
     problemdetails:
       enabled: true

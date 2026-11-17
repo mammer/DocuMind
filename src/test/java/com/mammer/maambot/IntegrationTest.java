@@ -11,7 +11,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Full application against Postgres in Testcontainers, with a fake model instead of Ollama. */
+/** Full application against Postgres in Testcontainers, with fake chat and embedding models instead of Ollama. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"spring.ai.model.chat=none", "spring.ai.model.embedding=none"})
@@ -25,6 +25,11 @@ public @interface IntegrationTest {
         @Bean
         FakeChatModel fakeChatModel() {
             return new FakeChatModel();
+        }
+
+        @Bean
+        FakeEmbeddingModel fakeEmbeddingModel() {
+            return new FakeEmbeddingModel();
         }
     }
 }

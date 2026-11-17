@@ -4,7 +4,10 @@ import com.mammer.maambot.chat.ChatDtos.ConversationResponse;
 import com.mammer.maambot.chat.ChatDtos.MessageResponse;
 import com.mammer.maambot.chat.ChatDtos.NewConversation;
 import com.mammer.maambot.common.NotFoundException;
+import com.mammer.maambot.chat.ChatDtos.Source;
 import com.mammer.maambot.knowledge.KnowledgeService;
+import com.mammer.maambot.rag.Retriever;
+import com.mammer.maambot.rag.Retriever.Passage;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -28,14 +31,23 @@ public class ChatService {
             Answer in the language of the question. If you do not know, say so instead of guessing.
             """;
 
+    static final String CONTEXT_PROMPT = """
+
+            Answer using only the numbered passages below, taken from the user's own documents.
+            Cite them like [1] or [2]. If they do not contain the answer, say that the documents do not cover it.
+
+            %s""";
+
     private final ConversationRepository conversations;
     private final ChatMessageRepository messages;
     private final KnowledgeService knowledge;
+    private final Retriever retriever;
     private final ChatClient chatClient;
     private final TransactionTemplate tx;
 
     public ChatService(ConversationRepository conversations, ChatMessageRepository messages, KnowledgeService knowledge,
-                       ChatClient.Builder chatClientBuilder, TransactionTemplate tx) {
+                       Retriever retriever, ChatClient.Builder chatClientBuilder, TransactionTemplate tx) {
+        this.retriever = retriever;
         this.conversations = conversations;
         this.messages = messages;
         this.knowledge = knowledge;
@@ -62,29 +74,52 @@ public class ChatService {
         return messages.findByConversationIdOrderByIdAsc(conversationId).stream().map(MessageResponse::from).toList();
     }
 
+    private record PreparedTurn(Long knowledgeBaseId, List<Message> history) {
+    }
+
     /**
-     * Stores the question, asks the model, stores the answer.
+     * Stores the question, retrieves context if the conversation has a knowledge base, asks the model, stores the answer.
      * The model call happens outside any transaction: an LLM can take seconds, and holding a
      * database connection for that long would starve the pool under load.
      */
     public MessageResponse ask(Long ownerId, Long conversationId, String question) {
-        var prompt = tx.execute(status -> {
+        var turn = tx.execute(status -> {
             var conversation = find(ownerId, conversationId);
             var history = recentHistory(conversation.getId());
             messages.save(new ChatMessage(conversation.getId(), ChatMessage.Role.USER, question));
-            return history;
+            return new PreparedTurn(conversation.getKnowledgeBaseId(), history);
         });
 
+        var passages = turn.knowledgeBaseId() == null ? List.<Passage>of() : retriever.search(turn.knowledgeBaseId(), question);
+        var system = passages.isEmpty() ? SYSTEM_PROMPT : SYSTEM_PROMPT + CONTEXT_PROMPT.formatted(numbered(passages));
+
         var answer = chatClient.prompt()
-                .system(SYSTEM_PROMPT)
-                .messages(prompt)
+                .system(system)
+                .messages(turn.history())
                 .user(question)
                 .call()
                 .content();
 
         var saved = tx.execute(status ->
                 messages.save(new ChatMessage(conversationId, ChatMessage.Role.ASSISTANT, answer == null ? "" : answer)));
-        return MessageResponse.from(saved);
+        return MessageResponse.from(saved, sources(passages));
+    }
+
+    private static String numbered(List<Passage> passages) {
+        var text = new StringBuilder();
+        for (int i = 0; i < passages.size(); i++) {
+            var p = passages.get(i);
+            text.append('[').append(i + 1).append("] ").append(p.title()).append('\n').append(p.text()).append("\n\n");
+        }
+        return text.toString();
+    }
+
+    /** One entry per document, in the order the passages were cited. */
+    private static List<Source> sources(List<Passage> passages) {
+        return passages.stream()
+                .map(p -> new Source(p.documentId(), p.title()))
+                .distinct()
+                .toList();
     }
 
     private List<Message> recentHistory(Long conversationId) {
