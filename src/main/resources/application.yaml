@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: maambot
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maambot}
+    username: ${DB_USERNAME:maambot}
+    password: ${DB_PASSWORD:maambot}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
