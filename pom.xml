@@ -10,9 +10,9 @@
     </parent>
 
     <groupId>com.mammer</groupId>
-    <artifactId>maambot</artifactId>
+    <artifactId>documind</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <name>MaamBot</name>
+    <name>DocuMind</name>
     <description>Document question-answering backend built in stages: REST, persistence, security, delivery, LLM chat and RAG.</description>
 
     <properties>

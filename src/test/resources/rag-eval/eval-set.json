@@ -1,5 +1,5 @@
 {
-  "description": "Fixed retrieval evaluation set for MaamBot. Invented, generic engineering notes; no real people, companies or clients. Some documents overlap on purpose (migrations vs backups, caching vs CDN, retries vs timeouts) so that retrieval has to choose between close neighbours.",
+  "description": "Fixed retrieval evaluation set for DocuMind. Invented, generic engineering notes; no real people, companies or clients. Some documents overlap on purpose (migrations vs backups, caching vs CDN, retries vs timeouts) so that retrieval has to choose between close neighbours.",
   "documents": [
     {
       "key": "migrations",

@@ -1,6 +1,8 @@
-# MaamBot
+# DocuMind
 
-A Spring Boot backend that answers questions about your own documents. You create a knowledge base,
+*Formerly MaamBot.*
+
+A Spring Boot backend that answers questions about your own documents and archives. You create a knowledge base,
 add documents, open a conversation and ask questions; the answer comes from a local LLM, grounded in the
 passages it retrieved from your documents, and tells you which documents it used.
 
@@ -23,6 +25,9 @@ the code at that point.
 ```bash
 git checkout stage-3   # the code exactly as it was after stage 3
 ```
+
+The stage tags predate the rename, so their code still uses the old name: package `com.mammer.maambot`,
+`MAAMBOT_*` environment variables and a `maambot` database.
 
 ## Architecture
 
@@ -73,7 +78,19 @@ docker compose --profile app up --build
 
 The API is on http://localhost:8080 and Swagger UI is at http://localhost:8080/swagger-ui.html.
 Configuration comes from environment variables, listed in [`.env.example`](.env.example). Set
-`MAAMBOT_JWT_SECRET` (`openssl rand -base64 32`) for anything beyond a local run.
+`DOCUMIND_JWT_SECRET` (`openssl rand -base64 32`) for anything beyond a local run.
+
+### Upgrading from the MaamBot name
+
+The rename changed names that a local setup may depend on:
+
+- **Environment variables** `MAAMBOT_JWT_SECRET`, `MAAMBOT_CHAT_MODEL` and `MAAMBOT_EMBEDDING_MODEL` are now
+  `DOCUMIND_*`. Rename them in your `.env` or shell; the old names are ignored.
+- **Database** name, user and password are now `documind`, and the compose project is pinned to `documind`.
+  Compose never used a named volume, so nothing is migrated: the first start creates a fresh, empty `documind`
+  database (Flyway recreates the schema). Old data stays in the old `maambot` containers until you remove them
+  with `docker compose -p maambot down -v`.
+- **JWT issuer** is now `documind`, so tokens issued under the old name are rejected. Log in again.
 
 ### A quick session
 

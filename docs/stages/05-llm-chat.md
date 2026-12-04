@@ -3,7 +3,7 @@
 Goal: conversations with a language model, stored per user, with history sent back to the model.
 
 - Spring AI 2.0 `ChatClient` on top of Ollama, so it runs locally with no API key
-  (`ollama pull llama3.2`). The model name and URL come from `MAAMBOT_CHAT_MODEL` and `OLLAMA_BASE_URL`.
+  (`ollama pull llama3.2`). The model name and URL come from `DOCUMIND_CHAT_MODEL` and `OLLAMA_BASE_URL`.
   Switching to another provider means swapping the starter dependency and its properties; the service
   code only knows `ChatClient`.
 - `conversation` and `chat_message` tables (`V3`). A conversation can be linked to one of the user's

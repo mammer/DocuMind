@@ -7,7 +7,7 @@ Goal: accounts, stateless JWT authentication, and data that belongs to one user 
 - Tokens are issued and checked with Spring Security's own OAuth2 resource server and Nimbus.
   No hand-written filter parses headers, and the issuer claim is validated along with the signature and expiry.
 - Passwords are stored with BCrypt. Login answers the same way for an unknown email and a wrong password.
-- The signing key comes from `MAAMBOT_JWT_SECRET` (base64, at least 32 bytes). If it is missing, the app
+- The signing key comes from `DOCUMIND_JWT_SECRET` (base64, at least 32 bytes). If it is missing, the app
   generates a random key and logs a warning, so a local run works without a secret ever being committed.
 - Knowledge bases now have an `owner_id`. Every query goes through `findByIdAndOwnerId`, and another
   user's data answers 404, not 403, so ids cannot be probed.

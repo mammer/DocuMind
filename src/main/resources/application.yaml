@@ -1,14 +1,14 @@
 spring:
   application:
-    name: maambot
+    name: documind
   docker:
     compose:
       skip:
         in-tests: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/maambot}
-    username: ${DB_USERNAME:maambot}
-    password: ${DB_PASSWORD:maambot}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/documind}
+    username: ${DB_USERNAME:documind}
+    password: ${DB_PASSWORD:documind}
   jpa:
     open-in-view: false
     hibernate:
@@ -17,9 +17,9 @@ spring:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
-        model: ${MAAMBOT_CHAT_MODEL:llama3.2}
+        model: ${DOCUMIND_CHAT_MODEL:llama3.2}
       embedding:
-        model: ${MAAMBOT_EMBEDDING_MODEL:nomic-embed-text}
+        model: ${DOCUMIND_EMBEDDING_MODEL:nomic-embed-text}
     vectorstore:
       pgvector:
         initialize-schema: false   # V4 migration owns the table
@@ -34,10 +34,10 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
-maambot:
+documind:
   jwt:
     # Base64 HMAC key, 32+ bytes: openssl rand -base64 32. Empty means a random key per start (dev only).
-    secret: ${MAAMBOT_JWT_SECRET:}
+    secret: ${DOCUMIND_JWT_SECRET:}
     ttl: 1h
 
 management:

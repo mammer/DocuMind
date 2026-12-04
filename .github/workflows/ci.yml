@@ -20,4 +20,4 @@ jobs:
       - name: Build and test
         run: ./mvnw -B verify
       - name: Build the container image
-        run: docker build -t maambot:ci .
+        run: docker build -t documind:ci .
