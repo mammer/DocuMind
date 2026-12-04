@@ -1,0 +1,71 @@
+{
+  "description": "Fixed retrieval evaluation set for MaamBot. Invented, generic engineering notes; no real people, companies or clients. Some documents overlap on purpose (migrations vs backups, caching vs CDN, retries vs timeouts) so that retrieval has to choose between close neighbours.",
+  "documents": [
+    {
+      "key": "migrations",
+      "title": "Schema migrations",
+      "content": "Schema changes are applied with versioned migration scripts. Each script has a version number and runs exactly once, in order. The migration tool records every applied script in a history table, so a new environment can be rebuilt from an empty database by replaying all scripts. Never edit a script that has already been applied; add a new one instead."
+    },
+    {
+      "key": "backups",
+      "title": "Database backups",
+      "content": "The production database is backed up every night with a full dump, and the write-ahead log is archived continuously so the database can be restored to any point in time. Backups are kept for thirty days. Once a month the team restores the latest backup into a scratch server to prove that the restore procedure still works."
+    },
+    {
+      "key": "http-caching",
+      "title": "HTTP caching headers",
+      "content": "Responses that rarely change are sent with a Cache-Control header such as max-age=3600, so browsers reuse them for an hour. Responses that depend on the user are marked private or no-store. An ETag lets the client revalidate a stale response cheaply: the server answers 304 Not Modified when the ETag still matches."
+    },
+    {
+      "key": "cdn",
+      "title": "Content delivery network",
+      "content": "Static assets such as images, fonts and JavaScript bundles are served from a content delivery network with edge locations close to visitors. File names contain a content hash, so a new release produces new URLs and the edge never serves an outdated bundle. Purging the edge is only needed for files whose names do not change."
+    },
+    {
+      "key": "retries",
+      "title": "Retrying failed calls",
+      "content": "Calls to other services are retried at most three times, with exponential backoff and random jitter between attempts. Only idempotent operations are retried, and only after network errors or 503 responses. A circuit breaker opens after repeated failures so that a struggling dependency is not flooded with extra traffic."
+    },
+    {
+      "key": "timeouts",
+      "title": "Timeouts",
+      "content": "Every outgoing request has a connect timeout of two seconds and a read timeout of five seconds. Without a timeout a slow dependency can hold threads forever until the whole application stops responding. The overall deadline of an incoming request is passed down, so downstream calls give up when the caller has already gone."
+    },
+    {
+      "key": "code-review",
+      "title": "Code review guidelines",
+      "content": "Pull requests should be small enough to review in under thirty minutes. The author describes why the change is needed and how it was tested. Reviewers comment on correctness first and style last, and an approval from one teammate is required before merging into the main branch."
+    },
+    {
+      "key": "on-call",
+      "title": "On-call rotation",
+      "content": "Engineers take turns being on call for one week at a time. The person on call acknowledges a page within fifteen minutes, starts an incident channel for anything that affects customers and writes a short postmortem afterwards. Handover happens every Monday morning with a summary of open alerts."
+    }
+  ],
+  "questions": [
+    { "question": "How are versioned migration scripts applied and recorded in the history table?", "expected": "migrations", "kind": "lexical" },
+    { "question": "Can I edit a migration script that has already been applied?", "expected": "migrations", "kind": "lexical" },
+    { "question": "How often is the production database backed up?", "expected": "backups", "kind": "lexical" },
+    { "question": "How long are database backups kept?", "expected": "backups", "kind": "lexical" },
+    { "question": "What does the Cache-Control max-age header do for browsers?", "expected": "http-caching", "kind": "lexical" },
+    { "question": "When does the server answer 304 Not Modified for an ETag?", "expected": "http-caching", "kind": "lexical" },
+    { "question": "Why do static asset file names contain a content hash?", "expected": "cdn", "kind": "lexical" },
+    { "question": "When is purging the edge of the content delivery network needed?", "expected": "cdn", "kind": "lexical" },
+    { "question": "How many times are calls to other services retried, and with what backoff?", "expected": "retries", "kind": "lexical" },
+    { "question": "When does the circuit breaker open?", "expected": "retries", "kind": "lexical" },
+    { "question": "What connect timeout and read timeout does every outgoing request have?", "expected": "timeouts", "kind": "lexical" },
+    { "question": "Why is the deadline of an incoming request passed down to downstream calls?", "expected": "timeouts", "kind": "lexical" },
+    { "question": "How small should pull requests be for review?", "expected": "code-review", "kind": "lexical" },
+    { "question": "What approval is required before merging into the main branch?", "expected": "code-review", "kind": "lexical" },
+    { "question": "How quickly must the person on call acknowledge a page?", "expected": "on-call", "kind": "lexical" },
+    { "question": "When does the on-call handover happen?", "expected": "on-call", "kind": "lexical" },
+    { "question": "How do we evolve the tables without breaking a fresh setup?", "expected": "migrations", "kind": "paraphrase" },
+    { "question": "If the server's disk dies, how do we get the data back?", "expected": "backups", "kind": "paraphrase" },
+    { "question": "How can the browser avoid downloading the same page again?", "expected": "http-caching", "kind": "paraphrase" },
+    { "question": "How do pictures and scripts load fast for people far away?", "expected": "cdn", "kind": "paraphrase" },
+    { "question": "What happens when another service is flaky?", "expected": "retries", "kind": "paraphrase" },
+    { "question": "How long do we wait for a slow API before giving up?", "expected": "timeouts", "kind": "paraphrase" },
+    { "question": "What makes a change easy for a colleague to check?", "expected": "code-review", "kind": "paraphrase" },
+    { "question": "Who handles alerts in the middle of the night?", "expected": "on-call", "kind": "paraphrase" }
+  ]
+}

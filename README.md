@@ -4,7 +4,7 @@ A Spring Boot backend that answers questions about your own documents. You creat
 add documents, open a conversation and ask questions; the answer comes from a local LLM, grounded in the
 passages it retrieved from your documents, and tells you which documents it used.
 
-I built it in six stages, each one a tagged commit with a short write-up. You can read the project
+I built it in stages, each one a tagged commit with a short write-up. You can read the project
 the way it grew, from a plain CRUD API to retrieval-augmented generation, and check out any stage to see
 the code at that point.
 
@@ -18,6 +18,7 @@ the code at that point.
 | `stage-4` | Layered Docker image, compose stack, health probes, GitHub Actions | [04](docs/stages/04-delivery.md) |
 | `stage-5` | Conversations with an LLM through Spring AI and Ollama | [05](docs/stages/05-llm-chat.md) |
 | `stage-6` | Chunking, embeddings in pgvector, filtered retrieval, cited answers | [06](docs/stages/06-rag.md) |
+| `stage-7` | Retrieval evaluation: fixed question set, hit rate and MRR, fake and real embeddings | [07](docs/stages/07-rag-evaluation.md) |
 
 ```bash
 git checkout stage-3   # the code exactly as it was after stage 3
@@ -102,10 +103,32 @@ The last call returns the answer plus a `sources` list with the documents that w
 ./mvnw verify
 ```
 
-20 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
+22 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
 The LLM and the embedding model are replaced by deterministic fakes (`FakeChatModel`, `FakeEmbeddingModel`).
 The tests can then check the exact prompt sent to the model and which chunks were retrieved, without
-depending on a model's mood. Answer quality is not evaluated yet.
+depending on a model's mood.
+
+## Retrieval evaluation
+
+A fixed set of 8 invented documents and 24 questions ([`eval-set.json`](src/test/resources/rag-eval/eval-set.json))
+measures whether retrieval finds the document that answers each question. 16 questions reuse the document's
+words and 8 are paraphrases. Measured on this set:
+
+| Embeddings | hit@4 | hit@1 | MRR | Paraphrases hit@4 |
+|---|---|---|---|---|
+| Fake bag-of-words model (runs in `./mvnw verify`) | 0.58 | 0.54 | 0.56 | 2/8 |
+| `nomic-embed-text` through Ollama | 1.00 | 0.92 | 0.95 | 8/8 |
+
+The fake-model run is deterministic and is part of the build. Its threshold is the baseline itself, so any
+change that loses a question fails the build. The real-model run needs Ollama and is opt-in:
+
+```bash
+ollama pull nomic-embed-text
+./mvnw test -Prag-eval-ollama
+```
+
+Each run writes a per-question report to `target/rag-eval/`. The set measures retrieval only, not the quality
+of the generated answer. The details and the reasoning behind the thresholds are in [stage 7](docs/stages/07-rag-evaluation.md).
 
 ## What I learned
 
@@ -118,13 +141,15 @@ depending on a model's mood. Answer quality is not evaluated yet.
   and test it the same way.
 - Owning the vector schema in Flyway instead of letting the library create it at startup keeps the
   database reproducible, and it makes the embedding dimension an explicit, versioned decision.
+- Measure before tuning. The evaluation showed that the 0.3 similarity cut-off, not the ranking, causes every miss
+  with the fake model, while real embeddings never got near it. It is a model-specific number, not a universal one.
 - Fakes beat mocks for AI code. A fake model that records its prompt gave me more useful assertions than
   stubbing `ChatClient` calls.
 
 ## What is next
 
-Streaming answers over SSE, keeping citations in the stored history, and a small evaluation set to measure
-retrieval quality before touching chunk sizes or the model.
+Streaming answers over SSE, keeping citations in the stored history, and hybrid search or re-ranking, judged
+against the stage 7 evaluation (hit@1 and MRR on the paraphrased questions are where there is room to improve).
 
 ## License
 

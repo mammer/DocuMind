@@ -19,6 +19,9 @@
         <java.version>21</java.version>
         <springdoc.version>3.0.3</springdoc.version>
         <spring-ai.version>2.0.2</spring-ai.version>
+        <!-- Tests tagged "ollama" need a running Ollama; they only run with -Prag-eval-ollama. -->
+        <test.groups></test.groups>
+        <test.excludedGroups>ollama</test.excludedGroups>
     </properties>
 
     <dependencyManagement>
@@ -124,6 +127,25 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <groups>${test.groups}</groups>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Retrieval evaluation with real embeddings: ollama pull nomic-embed-text && ./mvnw test -Prag-eval-ollama -->
+        <profile>
+            <id>rag-eval-ollama</id>
+            <properties>
+                <test.groups>ollama</test.groups>
+                <test.excludedGroups></test.excludedGroups>
+            </properties>
+        </profile>
+    </profiles>
 </project>
