@@ -29,6 +29,9 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    async:
+      # Streamed answers are async requests. Tomcat's default of 30 s can cut off a slow local model.
+      request-timeout: 2m
 
 springdoc:
   swagger-ui:

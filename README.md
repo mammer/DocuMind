@@ -21,6 +21,7 @@ the code at that point.
 | `stage-5` | Conversations with an LLM through Spring AI and Ollama | [05](docs/stages/05-llm-chat.md) |
 | `stage-6` | Chunking, embeddings in pgvector, filtered retrieval, cited answers | [06](docs/stages/06-rag.md) |
 | `stage-7` | Retrieval evaluation: fixed question set, hit rate and MRR, fake and real embeddings | [07](docs/stages/07-rag-evaluation.md) |
+| `stage-8` | Streaming answers over server-sent events, with the sources sent first | [08](docs/stages/08-streaming.md) |
 
 ```bash
 git checkout stage-3   # the code exactly as it was after stage 3
@@ -113,6 +114,13 @@ curl -s localhost:8080/api/conversations/1/messages -H "Authorization: Bearer $T
 ```
 
 The last call returns the answer plus a `sources` list with the documents that were used.
+To get the answer as it is written instead, post the same body to `/messages/stream`
+(see [stage 8](docs/stages/08-streaming.md) for the events):
+
+```bash
+curl -N localhost:8080/api/conversations/1/messages/stream -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"content":"Why mark query methods read-only?"}'
+```
 
 ## Tests
 
@@ -120,7 +128,7 @@ The last call returns the answer plus a `sources` list with the documents that w
 ./mvnw verify
 ```
 
-22 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
+27 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
 The LLM and the embedding model are replaced by deterministic fakes (`FakeChatModel`, `FakeEmbeddingModel`).
 The tests can then check the exact prompt sent to the model and which chunks were retrieved, without
 depending on a model's mood.
@@ -165,7 +173,7 @@ of the generated answer. The details and the reasoning behind the thresholds are
 
 ## What is next
 
-Streaming answers over SSE, keeping citations in the stored history, and hybrid search or re-ranking, judged
+Keeping citations in the stored history, and hybrid search or re-ranking, judged
 against the stage 7 evaluation (hit@1 and MRR on the paraphrased questions are where there is room to improve).
 
 ## License
