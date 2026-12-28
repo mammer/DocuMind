@@ -4,29 +4,28 @@ import com.mammer.documind.IntegrationTest;
 import com.mammer.documind.auth.AppUserRepository;
 import com.mammer.documind.knowledge.KnowledgeService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.HashSet;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Retrieval quality on the fixed evaluation set, with the deterministic {@code FakeEmbeddingModel}.
  * Same input, same embeddings, same numbers on every run, so the thresholds below act as a regression guard
- * for chunking, top-k, the similarity threshold and the knowledge-base filter.
+ * for chunking, top-k, the similarity threshold, the keyword ranking, the fusion and the knowledge-base filter.
  * <p>
- * The thresholds are the measured baseline itself (14/24 overall, 12/16 on lexical questions), not a rounded-down
- * value: nothing here is random, so losing a single question means the retrieval code changed behaviour. When a
- * change improves the numbers, raise the thresholds in the same commit. The fake model only matches shared words,
- * so paraphrased questions are expected to score low here; they are what the real-embedding run is for
- * ({@code OllamaRetrievalEvaluationTest}).
+ * The thresholds are the measured baseline of each search mode itself, not a rounded-down value: nothing here is
+ * random, so losing a single question means the retrieval code changed behaviour. When a change improves the
+ * numbers, raise the thresholds in the same commit. The fake model only matches shared words, so these numbers say
+ * little about semantic search; that is what the real-embedding run is for ({@code OllamaRetrievalEvaluationTest}).
  */
 @IntegrationTest
 class RetrievalEvaluationTest {
-
-    static final double MIN_HIT_RATE = 14 / 24.0;
-    static final double MIN_LEXICAL_HIT_RATE = 12 / 16.0;
 
     @Autowired
     AppUserRepository users;
@@ -55,13 +54,16 @@ class RetrievalEvaluationTest {
         assertThat(set.questions().stream().map(RetrievalEvaluation.EvalQuestion::expected)).containsAll(keys);
     }
 
-    @Test
-    void retrievalHitRateStaysAboveTheBaseline() {
-        var report = RetrievalEvaluation.run("fake-embeddings", RetrievalEvaluation.load(), users, knowledge, retriever, jdbc);
+    @ParameterizedTest
+    @CsvSource({"VECTOR, 14, 12", "KEYWORD, 23, 16", "HYBRID, 23, 16"})
+    void retrievalHitRateStaysAboveTheBaseline(Retriever.Mode mode, int minHits, int minLexicalHits) {
+        var report = RetrievalEvaluation.run("fake-embeddings-" + mode.name().toLowerCase(Locale.ROOT),
+                RetrievalEvaluation.load(), users, knowledge, retriever, mode, jdbc);
 
-        assertThat(report.hitRate()).as("hit@%d over all questions%n%s", Retriever.TOP_K, report.toMarkdown())
-                .isGreaterThanOrEqualTo(MIN_HIT_RATE);
-        assertThat(report.hitRate("lexical")).as("hit@%d on lexical questions%n%s", Retriever.TOP_K, report.toMarkdown())
-                .isGreaterThanOrEqualTo(MIN_LEXICAL_HIT_RATE);
+        assertThat(report.hits()).as("hits@%d over all questions%n%s", Retriever.TOP_K, report.toMarkdown())
+                .isGreaterThanOrEqualTo(minHits);
+        assertThat(report.ofKind("lexical").stream().filter(RetrievalEvaluation.Outcome::hit).count())
+                .as("hits@%d on lexical questions%n%s", Retriever.TOP_K, report.toMarkdown())
+                .isGreaterThanOrEqualTo(minLexicalHits);
     }
 }

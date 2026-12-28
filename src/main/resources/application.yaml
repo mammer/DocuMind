@@ -38,6 +38,8 @@ springdoc:
     path: /swagger-ui.html
 
 documind:
+  retrieval:
+    mode: ${DOCUMIND_RETRIEVAL_MODE:hybrid}   # vector, keyword or hybrid
   jwt:
     # Base64 HMAC key, 32+ bytes: openssl rand -base64 32. Empty means a random key per start (dev only).
     secret: ${DOCUMIND_JWT_SECRET:}

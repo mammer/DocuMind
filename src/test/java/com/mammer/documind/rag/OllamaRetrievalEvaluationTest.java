@@ -5,13 +5,16 @@ import com.mammer.documind.TestcontainersConfiguration;
 import com.mammer.documind.auth.AppUserRepository;
 import com.mammer.documind.knowledge.KnowledgeService;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ./mvnw test -Prag-eval-ollama
  * </pre>
  * Postgres still comes from Testcontainers; only the chat model is faked (retrieval never calls it).
- * The report is written to {@code target/rag-eval/ollama-nomic-embed-text.md}.
+ * Each search mode writes its report to {@code target/rag-eval/ollama-nomic-embed-text-<mode>.md}.
  */
 @Tag("ollama")
 @SpringBootTest(properties = "spring.ai.model.chat=none")
@@ -58,10 +61,11 @@ class OllamaRetrievalEvaluationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    @Test
-    void retrievalHitRateWithRealEmbeddings() {
-        var report = RetrievalEvaluation.run("ollama-nomic-embed-text", RetrievalEvaluation.load(), users, knowledge,
-                retriever, jdbc);
+    @ParameterizedTest
+    @EnumSource(Retriever.Mode.class)
+    void retrievalHitRateWithRealEmbeddings(Retriever.Mode mode) {
+        var report = RetrievalEvaluation.run("ollama-nomic-embed-text-" + mode.name().toLowerCase(Locale.ROOT),
+                RetrievalEvaluation.load(), users, knowledge, retriever, mode, jdbc);
 
         assertThat(report.hitRate()).as("hit@%d over all questions%n%s", Retriever.TOP_K, report.toMarkdown())
                 .isGreaterThanOrEqualTo(MIN_HIT_RATE);

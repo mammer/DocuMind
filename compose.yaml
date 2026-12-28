@@ -29,6 +29,7 @@ services:
       DB_USERNAME: documind
       DB_PASSWORD: documind
       DOCUMIND_JWT_SECRET: ${DOCUMIND_JWT_SECRET:-}
+      DOCUMIND_RETRIEVAL_MODE: ${DOCUMIND_RETRIEVAL_MODE:-hybrid}
       # Ollama runs on the host (ollama serve); the container reaches it through host.docker.internal.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
     extra_hosts:

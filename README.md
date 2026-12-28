@@ -22,6 +22,7 @@ the code at that point.
 | `stage-6` | Chunking, embeddings in pgvector, filtered retrieval, cited answers | [06](docs/stages/06-rag.md) |
 | `stage-7` | Retrieval evaluation: fixed question set, hit rate and MRR, fake and real embeddings | [07](docs/stages/07-rag-evaluation.md) |
 | `stage-8` | Streaming answers over server-sent events, with the sources sent first | [08](docs/stages/08-streaming.md) |
+| `stage-9` | Hybrid search: Postgres full-text search fused with the vector search, measured against stage 7 | [09](docs/stages/09-hybrid-search.md) |
 
 ```bash
 git checkout stage-3   # the code exactly as it was after stage 3
@@ -42,7 +43,7 @@ flowchart LR
     indexer -->|chunks + embeddings| vec[(pgvector<br/>vector_store)]
     indexer --> ollamaE[Ollama<br/>nomic-embed-text]
     chat --> retriever[Retriever]
-    retriever -->|filter: knowledgeBaseId| vec
+    retriever -->|vector + full-text search<br/>filter: knowledgeBaseId| vec
     chat -->|system prompt + history + passages| ollamaC[Ollama<br/>llama3.2]
     chat --> pg
 ```
@@ -128,7 +129,7 @@ curl -N localhost:8080/api/conversations/1/messages/stream -H "Authorization: Be
 ./mvnw verify
 ```
 
-27 integration tests run against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
+43 tests run, nearly all of them against a real Postgres (pgvector image) in Testcontainers, so Docker has to be running.
 The LLM and the embedding model are replaced by deterministic fakes (`FakeChatModel`, `FakeEmbeddingModel`).
 The tests can then check the exact prompt sent to the model and which chunks were retrieved, without
 depending on a model's mood.
@@ -139,12 +140,18 @@ A fixed set of 8 invented documents and 24 questions ([`eval-set.json`](src/test
 measures whether retrieval finds the document that answers each question. 16 questions reuse the document's
 words and 8 are paraphrases. Measured on this set:
 
-| Embeddings | hit@4 | hit@1 | MRR | Paraphrases hit@4 |
-|---|---|---|---|---|
-| Fake bag-of-words model (runs in `./mvnw verify`) | 0.58 | 0.54 | 0.56 | 2/8 |
-| `nomic-embed-text` through Ollama | 1.00 | 0.92 | 0.95 | 8/8 |
+| Embeddings | Search | hit@4 | hit@1 | MRR | Paraphrases hit@4 |
+|---|---|---|---|---|---|
+| Fake bag-of-words model (runs in `./mvnw verify`) | vector | 0.58 | 0.54 | 0.56 | 2/8 |
+| Fake bag-of-words model (runs in `./mvnw verify`) | hybrid | 0.96 | 0.88 | 0.92 | 7/8 |
+| `nomic-embed-text` through Ollama | vector | 1.00 | 0.92 | 0.95 | 8/8 |
+| `nomic-embed-text` through Ollama | hybrid | 1.00 | 0.96 | 0.97 | 8/8 |
 
-The fake-model run is deterministic and is part of the build. Its threshold is the baseline itself, so any
+With real embeddings, hybrid search is one question better at hit@1, which is too small a difference to prove much on
+24 questions. [Stage 9](docs/stages/09-hybrid-search.md) has the details, including the question it made worse.
+Hybrid is the default; `DOCUMIND_RETRIEVAL_MODE=vector` turns it off.
+
+The fake-model run is deterministic and is part of the build. Its thresholds are the baselines themselves, so any
 change that loses a question fails the build. The real-model run needs Ollama and is opt-in:
 
 ```bash
@@ -168,13 +175,15 @@ of the generated answer. The details and the reasoning behind the thresholds are
   database reproducible, and it makes the embedding dimension an explicit, versioned decision.
 - Measure before tuning. The evaluation showed that the 0.3 similarity cut-off, not the ranking, causes every miss
   with the fake model, while real embeddings never got near it. It is a model-specific number, not a universal one.
+- Equal scores need a deliberate tie-break. My first keyword search ordered ties by a random chunk id, and the
+  evaluation numbers changed between runs until I fixed it.
 - Fakes beat mocks for AI code. A fake model that records its prompt gave me more useful assertions than
   stubbing `ChatClient` calls.
 
 ## What is next
 
-Keeping citations in the stored history, and hybrid search or re-ranking, judged
-against the stage 7 evaluation (hit@1 and MRR on the paraphrased questions are where there is room to improve).
+Keeping citations in the stored history, and a larger evaluation set with exact-term questions and longer documents.
+The current one is close to its ceiling, so it could not show whether re-ranking helps.
 
 ## License
 

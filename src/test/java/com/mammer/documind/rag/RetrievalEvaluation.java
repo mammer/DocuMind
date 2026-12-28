@@ -58,10 +58,6 @@ final class RetrievalEvaluation {
             return hitRate(outcomes);
         }
 
-        double hitRate(String kind) {
-            return hitRate(ofKind(kind));
-        }
-
         double mrr() {
             return outcomes.stream().mapToDouble(Outcome::reciprocalRank).average().orElse(0);
         }
@@ -131,7 +127,7 @@ final class RetrievalEvaluation {
      * Fails fast if nothing got indexed, because {@link DocumentIndexer} only logs embedding failures.
      */
     static Report run(String label, EvalSet set, AppUserRepository users, KnowledgeService knowledge,
-                      Retriever retriever, JdbcTemplate jdbc) {
+                      Retriever retriever, Retriever.Mode mode, JdbcTemplate jdbc) {
         var owner = users.save(new AppUser("eval-" + UUID.randomUUID() + "@example.com", "not-a-real-hash")).getId();
         var kb = knowledge.createKnowledgeBase(owner, new KnowledgeBaseRequest("rag-eval", set.description())).id();
 
@@ -151,7 +147,7 @@ final class RetrievalEvaluation {
         var outcomes = new ArrayList<Outcome>();
         for (var q : set.questions()) {
             // Several chunks can come from one document; rank documents by their best chunk.
-            var retrieved = new ArrayList<>(new LinkedHashSet<>(retriever.search(kb, q.question()).stream()
+            var retrieved = new ArrayList<>(new LinkedHashSet<>(retriever.search(kb, q.question(), mode).stream()
                     .map(p -> keyById.getOrDefault(p.documentId(), "?"))
                     .toList()));
             outcomes.add(new Outcome(q, retrieved, retrieved.indexOf(q.expected()) + 1));
